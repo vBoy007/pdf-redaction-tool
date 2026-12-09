@@ -1,7 +1,8 @@
 import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.js?url';
 
-// Configure PDF.js worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js`;
+// Configure local PDF.js worker (offline support)
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 export interface RenderPageOptions {
   pageNumber: number;
