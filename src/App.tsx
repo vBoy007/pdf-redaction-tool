@@ -1,16 +1,38 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { FileUpload } from '@/components/FileUpload';
 import { Toolbar } from '@/components/Toolbar';
 import { PDFViewer } from '@/components/PDFViewer';
 import { Sidebar } from '@/components/Sidebar';
 import { ExportModal } from '@/components/ExportModal';
+import { UserGuideModal } from '@/components/UserGuideModal';
 import { useDocumentStore } from '@/stores/useDocumentStore';
-import { Download, AlertCircle } from 'lucide-react';
+import { Download, AlertCircle, HelpCircle } from 'lucide-react';
 
 function App() {
   const { file, error, isProcessing, redactions, textAnnotations, imageAnnotations } =
     useDocumentStore();
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
+
+  const handleOpenGuide = useCallback(() => {
+    if (window.electronAPI?.openUserGuide) {
+      window.electronAPI.openUserGuide();
+    } else {
+      setShowGuideModal(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F1') {
+        e.preventDefault();
+        handleOpenGuide();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleOpenGuide]);
 
   const hasChanges =
     redactions.length > 0 || textAnnotations.length > 0 || imageAnnotations.length > 0;
@@ -29,16 +51,28 @@ function App() {
             </p>
           </div>
 
-          {file && (
+          <div className="flex items-center space-x-3">
             <button
-              onClick={() => setShowExportModal(true)}
-              disabled={isProcessing || !hasChanges}
-              className="flex items-center space-x-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              type="button"
+              onClick={handleOpenGuide}
+              title="Ръководство за работа (F1)"
+              className="flex items-center space-x-2 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 rounded-lg transition-colors"
             >
-              <Download size={20} />
-              <span>Експортирай PDF</span>
+              <HelpCircle size={20} />
+              <span>Ръководство</span>
             </button>
-          )}
+
+            {file && (
+              <button
+                onClick={() => setShowExportModal(true)}
+                disabled={isProcessing || !hasChanges}
+                className="flex items-center space-x-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <Download size={20} />
+                <span>Експортирай PDF</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -89,6 +123,12 @@ function App() {
       <ExportModal
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}
+      />
+
+      {/* User Guide Modal (Web fallback) */}
+      <UserGuideModal
+        isOpen={showGuideModal}
+        onClose={() => setShowGuideModal(false)}
       />
 
       {/* Loading Overlay */}
