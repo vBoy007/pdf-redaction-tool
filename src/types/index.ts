@@ -27,6 +27,7 @@ export interface TextAnnotation {
   fontSize: number;
   color: string;
   bold: boolean;
+  rotation?: number; // degrees clockwise
 }
 
 export interface ImageAnnotation {
@@ -38,6 +39,7 @@ export interface ImageAnnotation {
   height: number;
   imageData: string; // base64
   lockAspectRatio: boolean;
+  rotation?: number; // degrees clockwise
 }
 
 export interface PDFPage {

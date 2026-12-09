@@ -1,5 +1,6 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 import { redactionEngine } from './redactionEngine';
+import { measureTextBox } from './annotationGeometry';
 import type { RedactionBox, TextAnnotation, ImageAnnotation } from '@/types';
 
 export interface ExportOptions {
@@ -99,6 +100,8 @@ export class ExportEngine {
     const numPages = originalPdfDoc.getPageCount();
     const scale = 2.0; // High DPI
 
+    const { pdfEngine } = await import('./pdfEngine');
+
     for (let pageNum = 1; pageNum <= numPages; pageNum++) {
       const canvas = await this.renderPageWithAnnotations(
         pageNum,
@@ -113,19 +116,18 @@ export class ExportEngine {
       const base64Data = dataUrl.split(',')[1];
       const imageBytes = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
 
-      // Get original page dimensions
-      const originalPage = originalPdfDoc.getPage(pageNum - 1);
-      const { width, height } = originalPage.getSize();
+      // Use rendered viewport dimensions (respects page /Rotate orientation)
+      const pageDims = await pdfEngine.getPageDimensions(pageNum, 1.0);
 
       // Create new page and add flattened image
-      const page = newPdfDoc.addPage([width, height]);
+      const page = newPdfDoc.addPage([pageDims.width, pageDims.height]);
       const image = await newPdfDoc.embedPng(imageBytes);
       
       page.drawImage(image, {
         x: 0,
         y: 0,
-        width: width,
-        height: height,
+        width: pageDims.width,
+        height: pageDims.height,
       });
     }
 
@@ -187,33 +189,55 @@ export class ExportEngine {
       );
     });
 
-    // Draw text annotations
+    // Draw text annotations (supporting rotation around center)
     pageTexts.forEach(text => {
-      ctx.font = `${text.bold ? 'bold' : 'normal'} ${text.fontSize * scale}px Arial`;
+      const { lines, lineHeight, maxWidth, totalHeight } = measureTextBox(
+        ctx,
+        text.text,
+        text.fontSize,
+        text.bold,
+        scale
+      );
+      const fontSize = text.fontSize * scale;
+      const cx = text.x * scale + maxWidth / 2;
+      const cy = text.y * scale + totalHeight / 2;
+      const rotationRad = ((text.rotation || 0) * Math.PI) / 180;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotationRad);
+
+      ctx.font = `${text.bold ? 'bold' : 'normal'} ${fontSize}px Arial`;
       ctx.fillStyle = text.color || '#000000';
-      
-      // Split text into lines for multi-line support
-      const lines = text.text.split('\n');
-      const lineHeight = text.fontSize * scale * 1.2;
-      
+
       lines.forEach((line, index) => {
         if (line.trim() === '') return; // Skip empty lines
-        ctx.fillText(line, text.x * scale, (text.y + text.fontSize) * scale + (index * lineHeight));
+        ctx.fillText(
+          line,
+          -maxWidth / 2,
+          -totalHeight / 2 + fontSize + index * lineHeight
+        );
       });
+
+      ctx.restore();
     });
 
-    // Draw image annotations
+    // Draw image annotations (supporting rotation around center)
     for (const imgAnnotation of pageImages) {
       const img = new Image();
       await new Promise<void>((resolve, reject) => {
         img.onload = () => {
-          ctx.drawImage(
-            img,
-            imgAnnotation.x * scale,
-            imgAnnotation.y * scale,
-            imgAnnotation.width * scale,
-            imgAnnotation.height * scale
-          );
+          const w = imgAnnotation.width * scale;
+          const h = imgAnnotation.height * scale;
+          const cx = imgAnnotation.x * scale + w / 2;
+          const cy = imgAnnotation.y * scale + h / 2;
+          const rotationRad = ((imgAnnotation.rotation || 0) * Math.PI) / 180;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(rotationRad);
+          ctx.drawImage(img, -w / 2, -h / 2, w, h);
+          ctx.restore();
           resolve();
         };
         img.onerror = reject;

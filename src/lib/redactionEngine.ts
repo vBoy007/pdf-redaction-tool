@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { PDFDocument, rgb, StandardFonts, degrees } from 'pdf-lib';
 import type { RedactionBox } from '@/types';
 import { pdfEngine } from './pdfEngine';
 
@@ -188,6 +188,7 @@ export class RedactionEngine {
             size: annotation.fontSize,
             font: font,
             color: textColor,
+            rotate: degrees(-(annotation.rotation || 0)),
           });
         });
       } catch (error) {
@@ -237,6 +238,7 @@ export class RedactionEngine {
           y: height - annotation.y - annotation.height,
           width: annotation.width,
           height: annotation.height,
+          rotate: degrees(-(annotation.rotation || 0)),
         });
       } catch (error) {
         console.error('Error adding image annotation:', error);

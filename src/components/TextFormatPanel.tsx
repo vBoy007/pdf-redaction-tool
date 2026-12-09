@@ -1,5 +1,6 @@
 import React from 'react';
 import { useDocumentStore } from '@/stores/useDocumentStore';
+import { RotationControls } from './RotationControls';
 
 interface TextFormatPanelProps {
   textId: string;
@@ -87,6 +88,12 @@ export const TextFormatPanel: React.FC<TextFormatPanelProps> = ({ textId, onClos
           ))}
         </div>
       </div>
+
+      {/* Rotation Controls */}
+      <RotationControls
+        rotation={text.rotation || 0}
+        onChange={(rotation) => updateTextAnnotation(textId, { rotation })}
+      />
 
       {/* Text Content */}
       <div className="mb-3">
